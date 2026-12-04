@@ -5,8 +5,8 @@
  * 在尚未填入 API_URL 前，網頁會自動以示範公告資料運作，並提供介面快速測試連線。
  */
 window.BULLETIN_CONFIG = {
-  // 請貼上 Google Apps Script 部署後的網頁應用程式網址（例如：https://script.google.com/macros/s/xxxxx/exec）
-  API_URL: '',
+  // Google Apps Script 部署後的網頁應用程式網址
+  API_URL: 'https://script.google.com/macros/s/AKfycbwDh0n07AMc8HI0sYgyQ1ZB4EiJ9sxDqB3xz6qbK4Vu-o_1TOKcFvAEq1SIulhT9d9o/exec',
 
   // 網站顯示名稱與副標題
   SITE_TITLE: '資訊公告欄',
