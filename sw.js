@@ -2,7 +2,7 @@
  * 日曆公告網頁系統 — Service Worker (sw.js)
  * 支援離線開啟介面、快速靜態資源快取與新版即時更新。
  */
-const CACHE_NAME = 'calendar-bulletin-static-v4';
+const CACHE_NAME = 'calendar-bulletin-static-v5';
 const PRECACHE_ASSETS = [
   './',
   './index.html',

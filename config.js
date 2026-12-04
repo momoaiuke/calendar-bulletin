@@ -3,7 +3,7 @@
  */
 window.BULLETIN_CONFIG = {
   // Google Apps Script 部署後的網頁應用程式網址
-  API_URL: 'https://script.google.com/macros/s/AKfycbwDh0n07AMc8HI0sYgyQ1ZB4EiJ9sxDqB3xz6qbK4Vu-o_1TOKcFvAEq1SIulhT9d9o/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbwRHVLXn6n5FENjR86_rpy2iQ8nesLIuWC7EA_Fjc0lyvmIYX4Ex4Qx9N6k8Lgg5Fsc/exec',
 
   // 網站顯示名稱與副標題
   SITE_TITLE: '資訊公告欄',
