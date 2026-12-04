@@ -2,7 +2,7 @@
  * 日曆公告網頁系統 — Service Worker (sw.js)
  * 支援離線開啟介面、快速靜態資源快取與新版即時更新。
  */
-const CACHE_NAME = 'calendar-bulletin-static-v5';
+const CACHE_NAME = 'calendar-bulletin-static-v6';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -47,15 +47,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 同網域靜態資源：HTML 與 config.js 採 Network-First，其餘採 Stale-While-Revalidate
+  // 同網域靜態資源：HTML/CSS/JS 採 Network-First（確保更新即時呈現，離線退回快取），圖片採快取優先
   if (url.origin === self.location.origin) {
-    const isDocumentOrConfig =
+    const isCodeOrDoc =
       request.mode === 'navigate' ||
       url.pathname.endsWith('/') ||
       url.pathname.endsWith('.html') ||
-      url.pathname.endsWith('/config.js');
+      url.pathname.endsWith('.css') ||
+      url.pathname.endsWith('.js');
 
-    if (isDocumentOrConfig) {
+    if (isCodeOrDoc) {
       event.respondWith(
         fetch(request)
           .then((response) => {
