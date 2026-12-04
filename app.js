@@ -11,6 +11,7 @@
     API_URL: 'calendar_bulletin_api_url_override',
     CACHE: 'calendar_bulletin_cached_payload_v1',
     BANNER_DISMISSED: 'calendar_bulletin_demo_banner_dismissed',
+    ACCESS_KEY: 'calendar_bulletin_access_key_v1',
   };
 
   const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -38,6 +39,7 @@
     isDemo: false,
     updatedAt: null,
     fromOfflineCache: false,
+    accessKey: '',
     category: 'all', // 'all' | 'pinned' | <category name>
     timeScope: 'all', // 'all' | 'upcoming' | 'today' | 'past'
     searchQuery: '',
@@ -52,6 +54,10 @@
 
   function cacheDom() {
     const ids = [
+      // Auth Gate & Shell
+      'auth-gate', 'auth-site-title', 'auth-form', 'auth-key-input',
+      'btn-toggle-key-vis', 'auth-remember-check', 'auth-error', 'btn-auth-submit',
+      'app-shell', 'btn-lock-app',
       'site-title', 'site-subtitle',
       'btn-refresh', 'btn-install-pwa', 'btn-open-settings',
       'demo-banner', 'btn-banner-setup', 'btn-banner-dismiss',
@@ -72,7 +78,7 @@
       // PWA Modal
       'pwa-modal', 'pwa-native-box', 'pwa-installed-box', 'btn-trigger-pwa-install',
       // Settings Modal
-      'settings-modal', 'input-api-url', 'settings-cal-id', 'btn-copy-cal-id',
+      'settings-modal', 'input-api-url',
       'btn-save-api-url', 'btn-clear-api-url',
       'toast',
     ];
@@ -85,28 +91,46 @@
      初始化與事件綁定
      ======================================================================== */
 
-  function init() {
+  async function init() {
     cacheDom();
     applyBranding();
     bindEvents();
     setupPwa();
-    loadBulletins({ forceRefresh: false });
+    await initAuthGate();
   }
 
   function applyBranding() {
     if (CONFIG.SITE_TITLE) {
       dom['site-title'].textContent = CONFIG.SITE_TITLE;
+      if (dom['auth-site-title']) {
+        dom['auth-site-title'].textContent = CONFIG.SITE_TITLE;
+      }
       document.title = `${CONFIG.SITE_TITLE} — 日曆公告網頁系統`;
     }
     if (CONFIG.SITE_SUBTITLE) {
       dom['site-subtitle'].textContent = CONFIG.SITE_SUBTITLE;
     }
-    if (dom['settings-cal-id']) {
-      dom['settings-cal-id'].textContent = CONFIG.CALENDAR_ID || '（尚未設定）';
-    }
   }
 
   function bindEvents() {
+    // 入口密碼驗證表單
+    dom['auth-form'].addEventListener('submit', handleAuthSubmit);
+
+    dom['btn-toggle-key-vis'].addEventListener('click', () => {
+      const isPassword = dom['auth-key-input'].type === 'password';
+      dom['auth-key-input'].type = isPassword ? 'text' : 'password';
+      dom['btn-toggle-key-vis'].textContent = isPassword ? '隱藏' : '顯示';
+      dom['auth-key-input'].focus();
+    });
+
+    dom['auth-key-input'].addEventListener('input', () => {
+      dom['auth-error'].hidden = true;
+    });
+
+    dom['btn-lock-app'].addEventListener('click', () => {
+      lockApp({ showNotice: true });
+    });
+
     // 重新整理
     dom['btn-refresh'].addEventListener('click', () => {
       loadBulletins({ forceRefresh: true });
@@ -172,9 +196,6 @@
     dom['btn-trigger-pwa-install'].addEventListener('click', triggerNativePwaInstall);
 
     // 設定彈窗操作
-    dom['btn-copy-cal-id'].addEventListener('click', () => {
-      copyToClipboard(CONFIG.CALENDAR_ID || '', '已複製專屬日曆 ID');
-    });
 
     dom['btn-save-api-url'].addEventListener('click', () => {
       const value = dom['input-api-url'].value.trim();
@@ -295,6 +316,242 @@
   }
 
   /* ========================================================================
+     入口存取密碼驗證（前端加鹽雜湊比對 ＋ 後端 ?key= 同步驗證）
+     ======================================================================== */
+
+  function isGateEnabled() {
+    return Boolean(CONFIG.REQUIRE_ACCESS_KEY);
+  }
+
+  function readStoredAccessKey() {
+    try {
+      const fromLocal = localStorage.getItem(STORAGE_KEYS.ACCESS_KEY);
+      if (fromLocal) return fromLocal;
+    } catch (_) {}
+    try {
+      const fromSession = sessionStorage.getItem(STORAGE_KEYS.ACCESS_KEY);
+      if (fromSession) return fromSession;
+    } catch (_) {}
+    return '';
+  }
+
+  function saveStoredAccessKey(key, remember) {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.ACCESS_KEY);
+      sessionStorage.removeItem(STORAGE_KEYS.ACCESS_KEY);
+      if (remember) {
+        localStorage.setItem(STORAGE_KEYS.ACCESS_KEY, key);
+      } else {
+        sessionStorage.setItem(STORAGE_KEYS.ACCESS_KEY, key);
+      }
+    } catch (_) {}
+  }
+
+  function clearStoredAccessKey() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.ACCESS_KEY);
+      sessionStorage.removeItem(STORAGE_KEYS.ACCESS_KEY);
+    } catch (_) {}
+  }
+
+  async function verifyAccessKey(candidate) {
+    const trimmed = String(candidate || '').trim();
+    if (!trimmed) return false;
+
+    const expectedHash = String(CONFIG.ACCESS_KEY_HASH || '').trim().toLowerCase();
+    if (!expectedHash) return true;
+
+    const salt = String(CONFIG.ACCESS_KEY_SALT || '');
+    const digest = await sha256Hex(salt + trimmed);
+    return digest === expectedHash;
+  }
+
+  async function initAuthGate() {
+    if (!isGateEnabled()) {
+      dom['auth-gate'].hidden = true;
+      dom['app-shell'].hidden = false;
+      dom['btn-lock-app'].hidden = true;
+      loadBulletins({ forceRefresh: false });
+      return;
+    }
+
+    dom['btn-lock-app'].hidden = false;
+    const saved = readStoredAccessKey();
+    if (saved && (await verifyAccessKey(saved))) {
+      unlockApp(saved, { loadNow: true });
+      return;
+    }
+
+    clearStoredAccessKey();
+    showAuthGate('');
+  }
+
+  function showAuthGate(errorMessage) {
+    dom['app-shell'].hidden = true;
+    dom['auth-gate'].hidden = false;
+    dom['auth-key-input'].value = '';
+    dom['auth-key-input'].type = 'password';
+    dom['btn-toggle-key-vis'].textContent = '顯示';
+
+    if (errorMessage) {
+      dom['auth-error'].textContent = errorMessage;
+      dom['auth-error'].hidden = false;
+    } else {
+      dom['auth-error'].hidden = true;
+    }
+
+    setTimeout(() => {
+      dom['auth-key-input'].focus();
+    }, 60);
+  }
+
+  function unlockApp(key, { loadNow = true } = {}) {
+    state.accessKey = key;
+    dom['auth-gate'].hidden = true;
+    dom['auth-error'].hidden = true;
+    dom['app-shell'].hidden = false;
+    if (loadNow) {
+      loadBulletins({ forceRefresh: false });
+    }
+  }
+
+  function lockApp({ showNotice = false, errorMessage = '' } = {}) {
+    state.accessKey = '';
+    state.events = [];
+    state.activeEvent = null;
+    clearStoredAccessKey();
+    try {
+      localStorage.removeItem(STORAGE_KEYS.CACHE);
+    } catch (_) {}
+
+    ['line-modal', 'detail-modal', 'pwa-modal', 'settings-modal'].forEach((id) => {
+      if (dom[id] && !dom[id].hidden) closeModal(id);
+    });
+
+    showAuthGate(errorMessage);
+    if (showNotice) {
+      showToast('已鎖定公告並清除本機驗證狀態');
+    }
+  }
+
+  async function handleAuthSubmit(e) {
+    e.preventDefault();
+    const entered = dom['auth-key-input'].value.trim();
+    if (!entered) {
+      triggerAuthError('請輸入存取密碼');
+      return;
+    }
+
+    dom['btn-auth-submit'].disabled = true;
+    try {
+      const ok = await verifyAccessKey(entered);
+      if (!ok) {
+        triggerAuthError('密碼不正確，請重新確認後輸入');
+        return;
+      }
+
+      const remember = Boolean(dom['auth-remember-check'].checked);
+      saveStoredAccessKey(entered, remember);
+      unlockApp(entered, { loadNow: true });
+    } finally {
+      dom['btn-auth-submit'].disabled = false;
+    }
+  }
+
+  function triggerAuthError(message) {
+    dom['auth-error'].textContent = message;
+    dom['auth-error'].hidden = false;
+    const card = dom['auth-gate'].querySelector('.auth-card');
+    if (card) {
+      card.classList.remove('is-shaking');
+      void card.offsetWidth;
+      card.classList.add('is-shaking');
+    }
+    dom['auth-key-input'].select();
+  }
+
+  async function sha256Hex(message) {
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      const bytes = new TextEncoder().encode(message);
+      const hashBuffer = await window.crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+    return sha256Fallback(message);
+  }
+
+  // 純 JS SHA-256 備援（供不支援 Web Crypto 的內嵌瀏覽器使用）
+  function sha256Fallback(ascii) {
+    const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
+    const maxWord = Math.pow(2, 32);
+    let result = '';
+    const words = [];
+    const utf8 = unescape(encodeURIComponent(ascii));
+    const bitLength = utf8.length * 8;
+    const hash = [];
+    const k = [];
+    let primeCounter = 0;
+    const isComposite = {};
+
+    for (let candidate = 2; primeCounter < 64; candidate++) {
+      if (!isComposite[candidate]) {
+        for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+        hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+        k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+      }
+    }
+
+    const padded = utf8 + '\x80';
+    let padStr = padded;
+    while ((padStr.length % 64) !== 56) padStr += '\x00';
+    for (let i = 0; i < padStr.length; i++) {
+      const j = padStr.charCodeAt(i);
+      words[i >> 2] |= j << (((3 - i) % 4) * 8);
+    }
+    words[words.length] = (bitLength / maxWord) | 0;
+    words[words.length] = bitLength;
+
+    for (let j = 0; j < words.length;) {
+      const w = words.slice(j, (j += 16));
+      const oldHash = hash.slice(0, 8);
+      for (let i = 0; i < 64; i++) {
+        const w15 = w[i - 15];
+        const w2 = w[i - 2];
+        const a = hash[0];
+        const e = hash[4];
+        const temp1 =
+          hash[7] +
+          (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+          ((e & hash[5]) ^ (~e & hash[6])) +
+          k[i] +
+          (w[i] =
+            i < 16
+              ? w[i]
+              : (w[i - 16] +
+                  (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                  w[i - 7] +
+                  (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+                0);
+        const temp2 =
+          (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+          ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash.unshift((temp1 + temp2) | 0);
+        hash[4] = (hash[4] + temp1) | 0;
+      }
+      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j + 1; j--) {
+        const b = (hash[i] >> (j * 8)) & 255;
+        result += (b < 16 ? '0' : '') + b.toString(16);
+      }
+    }
+    return result;
+  }
+
+  /* ========================================================================
      資料讀取（Apps Script JSON ＋ 離線快取 ＋ 示範模式）
      ======================================================================== */
 
@@ -351,6 +608,9 @@
 
     try {
       const url = new URL(apiUrl);
+      if (state.accessKey) {
+        url.searchParams.set('key', state.accessKey);
+      }
       if (forceRefresh) {
         url.searchParams.set('refresh', '1');
       }
@@ -365,6 +625,11 @@
       }
 
       const payload = await response.json();
+      if (payload && payload.authRequired) {
+        lockApp({ errorMessage: payload.error || '後端存取密碼驗證失敗，請重新輸入。' });
+        return;
+      }
+
       if (!payload || payload.ok === false || !Array.isArray(payload.events)) {
         throw new Error((payload && payload.error) || '後端回傳格式不正確');
       }

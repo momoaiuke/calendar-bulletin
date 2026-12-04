@@ -33,6 +33,41 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <!-- 入口存取密碼驗證畫面 -->
+  <section id="auth-gate" class="auth-gate" hidden aria-label="存取密碼驗證">
+    <div class="auth-card">
+      <img src="./icons/icon.svg" alt="" class="auth-icon" width="56" height="56">
+      <h1 id="auth-site-title" class="auth-title">資訊公告欄</h1>
+      <p class="auth-subtitle">請輸入存取密碼以檢視內部公告內容</p>
+
+      <form id="auth-form" class="auth-form" novalidate>
+        <div class="auth-input-wrap">
+          <input
+            type="password"
+            id="auth-key-input"
+            class="auth-input"
+            inputmode="numeric"
+            autocomplete="current-password"
+            placeholder="請輸入存取密碼"
+            aria-label="存取密碼"
+            required
+          >
+          <button type="button" id="btn-toggle-key-vis" class="auth-vis-btn" aria-label="顯示或隱藏密碼">顯示</button>
+        </div>
+
+        <label class="auth-remember">
+          <input type="checkbox" id="auth-remember-check" checked>
+          <span>在此裝置記住驗證狀態（下次免重新輸入）</span>
+        </label>
+
+        <p id="auth-error" class="auth-error" role="alert" hidden></p>
+
+        <button type="submit" id="btn-auth-submit" class="btn btn-primary auth-submit-btn">驗證並進入</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app-shell" class="app-shell" hidden>
   <!-- 頁首導覽 -->
   <header class="site-header">
     <div class="container header-inner">
@@ -62,6 +97,14 @@
             <path d="M5 21h14"/>
           </svg>
           <span class="btn-label">安裝 App</span>
+        </button>
+
+        <button type="button" id="btn-lock-app" class="icon-btn" hidden title="鎖定公告並清除本機驗證" aria-label="鎖定公告">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span class="btn-label">鎖定</span>
         </button>
 
         <button type="button" id="btn-open-settings" class="icon-btn" title="後端連線設定" aria-label="後端連線設定">
@@ -178,6 +221,7 @@
       </p>
     </div>
   </footer>
+  </div>
 
   <!-- Modal 1：公告全文閱讀視窗 -->
   <div id="detail-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
@@ -350,14 +394,6 @@
           <p class="field-hint">
             在此儲存僅套用於目前瀏覽器（方便即時測試）；正式公開請同步更新儲存庫中的 <code>config.js</code>。
           </p>
-        </div>
-
-        <div class="info-box">
-          <div class="info-box-row">
-            <span class="info-label">專屬公告日曆 ID</span>
-            <button type="button" id="btn-copy-cal-id" class="text-link">複製 ID</button>
-          </div>
-          <code id="settings-cal-id" class="cal-id-code"></code>
         </div>
       </div>
 
