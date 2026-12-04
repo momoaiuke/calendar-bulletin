@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="資訊公告欄圖示">
+  <rect width="512" height="512" rx="112" fill="#1F4E5F"/>
+  <!-- Calendar card -->
+  <rect x="96" y="112" width="320" height="304" rx="44" fill="#FBF9F5"/>
+  <!-- Top terracotta header -->
+  <path d="M96 156c0-24.3 19.7-44 44-44h232c24.3 0 44 19.7 44 44v44H96v-44z" fill="#D15A3E"/>
+  <!-- Calendar rings -->
+  <rect x="164" y="84" width="28" height="60" rx="14" fill="#FBF9F5"/>
+  <rect x="320" y="84" width="28" height="60" rx="14" fill="#FBF9F5"/>
+  <!-- Bulletin lines -->
+  <rect x="148" y="242" width="132" height="24" rx="12" fill="#1F4E5F"/>
+  <rect x="148" y="290" width="216" height="20" rx="10" fill="#9AA8AE"/>
+  <rect x="148" y="334" width="176" height="20" rx="10" fill="#C4CED2"/>
+  <!-- Pinned accent dot -->
+  <circle cx="348" cy="254" r="18" fill="#D15A3E"/>
+</svg>
