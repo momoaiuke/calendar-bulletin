@@ -130,10 +130,21 @@ function getBulletinPayload(forceRefresh) {
     throw new Error('尚未設定專屬日曆 ID，請於 Code.gs 或指令碼屬性填入 CALENDAR_ID。');
   }
 
-  const calendar = CalendarApp.getCalendarById(calendarId);
+  let calendar = CalendarApp.getCalendarById(calendarId);
+  if (!calendar) {
+    try {
+      calendar = CalendarApp.subscribeToCalendar(calendarId);
+    } catch (ignore) {}
+  }
+  if (!calendar) {
+    const byName = CalendarApp.getOwnedCalendarsByName('資訊公告專用日曆');
+    if (byName && byName.length > 0) {
+      calendar = byName[0];
+    }
+  }
   if (!calendar) {
     throw new Error(
-      '找不到指定的 Google 日曆，請確認 CALENDAR_ID 正確且執行帳號具有該日曆的存取權限。'
+      '找不到指定的 Google 日曆，請確認 CALENDAR_ID 正確且 Apps Script 執行帳號為該日曆擁有者。'
     );
   }
 
@@ -404,9 +415,19 @@ function buildJsonResponse(payload, callback) {
 }
 
 /**
- * 測試函式：可在 Apps Script 編輯器直接執行，確認日曆讀取與 JSON 輸出正常
+ * 測試函式：可在 Apps Script 編輯器直接執行，確認執行帳號、日曆讀取與 JSON 輸出正常
+ * （此函式僅供編輯器手動測試，不會對外公開）
  */
 function testGetBulletin() {
+  Logger.log('目前執行帳號：' + Session.getEffectiveUser().getEmail());
+  const calId = getRuntimeSetting('CALENDAR_ID', CONFIG.CALENDAR_ID);
+  Logger.log('設定的 CALENDAR_ID 長度：' + calId.length + '，開頭：' + calId.slice(0, 12) + '，結尾：' + calId.slice(-26));
+  const allCals = CalendarApp.getAllCalendars();
+  Logger.log('此帳號可存取的日曆數：' + allCals.length);
+  allCals.forEach(function (c) {
+    Logger.log('  - ' + c.getName() + ' | ' + c.getId());
+  });
+
   const data = getBulletinPayload(true);
   Logger.log('日曆名稱：' + data.calendarName);
   Logger.log('公告筆數：' + data.count);
